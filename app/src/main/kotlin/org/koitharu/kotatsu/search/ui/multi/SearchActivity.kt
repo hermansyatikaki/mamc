@@ -128,32 +128,8 @@ class SearchActivity :
 	}
 
 	private fun setupScopeChips() {
-		viewBinding.chipsScope.onChipClickListener = ChipsView.OnChipClickListener { _, data ->
-			val isNovel = data as? Boolean ?: return@OnChipClickListener
-			if (isNovel != viewModel.novelScope.value) {
-				viewBinding.chipsScope.hapticFeedback(HapticEffect.CLICK)
-				viewModel.setNovelScope(isNovel)
-			}
-		}
-		viewModel.novelScope.observe(this) { isNovel ->
-			viewBinding.chipsScope.setChips(
-				listOf(
-					ChipsView.ChipModel(
-						titleResId = R.string.content_type_manga,
-						icon = R.drawable.ic_scope_manga,
-						isChecked = !isNovel,
-						data = false,
-					),
-					ChipsView.ChipModel(
-						titleResId = R.string.content_type_novel,
-						icon = R.drawable.ic_scope_novel,
-						isChecked = isNovel,
-						data = true,
-					),
-				),
-			)
-		}
-	}
+        viewBinding.chipsScope.visibility = android.view.View.GONE
+    }
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
 		val barsInsets = insets.systemBarsInsets

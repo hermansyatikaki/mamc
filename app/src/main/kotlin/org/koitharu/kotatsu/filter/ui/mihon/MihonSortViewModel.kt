@@ -99,7 +99,7 @@ class MihonSortViewModel @AssistedInject constructor(
 			if (source == null) {
 				return@buildList
 			}
-			add(
+			if (state.inAppOptions.isNotEmpty()) add(
 				SortSectionModel(
 					title = context.getString(R.string.sort_section_source),
 					isExpanded = isSourceSectionExpanded,

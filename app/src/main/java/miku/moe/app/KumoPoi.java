@@ -581,7 +581,7 @@ public class KumoPoi extends KomikcastClient {
         return query == null || !query.startsWith("state=") ? state : query.substring(6);
     }
 
-    static String chapterSessionUrl(String slug, MangaChapter chapter) {
+    public static String chapterSessionUrl(String slug, MangaChapter chapter) {
         if (chapter == null || empty(chapter.slug)) return "";
         String path = cleanSlug(chapter.slug);
         HttpUrl baseUrl = HttpUrl.parse(SITE);

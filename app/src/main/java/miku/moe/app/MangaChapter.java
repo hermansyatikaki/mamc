@@ -6,12 +6,14 @@ public class MangaChapter implements java.io.Serializable {
     public float index;
     public String title;
     public String date;
+    public String rawDate;
     public String chapterId;
     public MangaChapter(String slug, float index, String title, String date) {
         this.slug = slug;
         this.index = index;
         String cleanedTitle = cleanSuffix(title, index);
         this.title = cleanedTitle.isEmpty() ? "Chapter " + formatIndex(index) : "Chapter " + formatIndex(index) + " " + cleanedTitle;
+        this.rawDate = date == null ? "" : date;
         this.date = MangaDateFormatter.format(date);
         this.chapterId = "";
     }

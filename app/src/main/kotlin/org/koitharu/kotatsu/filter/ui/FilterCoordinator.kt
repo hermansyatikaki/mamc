@@ -308,6 +308,13 @@ class FilterCoordinator @Inject constructor(
     val isDynamicFilter: Boolean
         get() = filterHost?.supportsDynamicFilters == true
 
+    fun builtinListingTitle(order: SortOrder): String? {
+        val source = org.koitharu.kotatsu.core.model.MangaSource(repository.source.name) as? org.koitharu.kotatsu.mihon.model.MihonMangaSource
+        val builtin = source?.catalogueSource as? org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource ?: return null
+        val index = if (order == SortOrder.POPULARITY) builtin.popularIndex else builtin.latestIndex
+        return builtin.listings.getOrNull(index)?.second
+    }
+
     init {
         // Persist the active source sort (the "srt@…" tag) per source so it survives app restarts.
         if (isDynamicFilter) {
@@ -329,7 +336,7 @@ class FilterCoordinator @Inject constructor(
         }
         val key = sourceSettings.lastSortTagKey
         val title = sourceSettings.lastSortTagTitle
-        if (key.isNullOrEmpty() || title == null || !key.startsWith(MihonFilterMapper.SORT_KEY_PREFIX)) {
+        if (key.isNullOrEmpty() || title == null || !key.startsWith(MihonFilterMapper.SORT_KEY_PREFIX) || (filterHost?.unifiedSourceListings == true && !key.startsWith("srt@builtin="))) {
             return MangaListFilter.EMPTY
         }
         return MangaListFilter(tags = setOf(MangaTag(title = title, key = key, source = repository.source)))
@@ -375,10 +382,10 @@ class FilterCoordinator @Inject constructor(
     suspend fun loadSortState(): SortState {
         val host = filterHost
         if (host?.supportsDynamicFilters == true) {
-            val working = host.loadDefaultFilterList()
+            val working = host.loadListingFilters()
             MihonFilterMapper.decode(working, currentListFilter.value)
             val hasSourceSort = currentListFilter.value.tags.any {
-                it.key.startsWith(MihonFilterMapper.SORT_KEY_PREFIX)
+                it.key.startsWith(if (host.unifiedSourceListings) "srt@builtin=" else MihonFilterMapper.SORT_KEY_PREFIX)
             }
             val sourceSort = when (val ref = MihonFilterMapper.findSortFilter(working)) {
                 is MihonFilterMapper.SortRef.OfSort -> SortState.Source(
@@ -398,6 +405,11 @@ class FilterCoordinator @Inject constructor(
                 )
 
                 null -> null
+            }
+            if (host.unifiedSourceListings && sourceSort != null) {
+                return SortState(emptyList(),null,sourceSort.copy(
+                    selectedIndex = if (hasSourceSort) sourceSort.selectedIndex else host.defaultSourceListingIndex(currentSortOrder.value)
+                ))
             }
             return SortState(
                 inAppOptions = IN_APP_SORT_ORDERS.filter { it in availableSortOrders },
@@ -427,8 +439,18 @@ class FilterCoordinator @Inject constructor(
     /** Applies a source sort selection ([Filter.Sort] or sort [Filter.Select]), preserving other filters. */
     fun applySourceSort(index: Int, isAscending: Boolean) = coroutineScope.launch {
         val host = filterHost ?: return@launch
+        val working = host.loadListingFilters()
+        if (host.unifiedSourceListings) {
+            val listing = working.filterIsInstance<org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource.ListingFilter>().firstOrNull() ?: return@launch
+            val option = listing.entries.getOrNull(index) ?: return@launch
+            currentListFilter.update { filter ->
+                val tags = filter.tags.filterNot { it.key.startsWith(MihonFilterMapper.SORT_KEY_PREFIX) }.toSet() +
+                    MangaTag(title=option.second,key="srt@builtin=" + android.net.Uri.encode(option.first),source=repository.source)
+                filter.copy(tags=tags)
+            }
+            return@launch
+        }
         val defaults = host.loadDefaultFilterList()
-        val working = host.loadDefaultFilterList()
         MihonFilterMapper.decode(working, currentListFilter.value)
         when (val ref = MihonFilterMapper.findSortFilter(working)) {
             is MihonFilterMapper.SortRef.OfSort -> ref.filter.state = Filter.Sort.Selection(index, isAscending)

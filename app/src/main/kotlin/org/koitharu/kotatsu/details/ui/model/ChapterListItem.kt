@@ -71,9 +71,9 @@ data class ChapterListItem(
 
 	private fun buildDescription(): String {
 		val joiner = StringJoiner(" • ")
-		chapter.numberString()?.let {
-			joiner.add("#").append(it)
-		}
+		if (!chapter.url.startsWith("miku-chapter:")) {
+            chapter.numberString()?.let { joiner.add("#").append(it) }
+        }
 		uploadDate?.let { date ->
 			joiner.add(date.toString())
 		}

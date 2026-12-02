@@ -89,11 +89,12 @@ class FaviconFetcher(
 	private suspend fun fetchMihonIcon(source: MihonMangaSource): FetchResult = fetchPackageIcon(source.pkgName)
 
 	private suspend fun fetchPackageIcon(pkgName: String): FetchResult {
-		if (pkgName.startsWith("moe.miku.app.source.")) {
-			val ctx = options.context
-			val iconId = ctx.resources.getIdentifier("ic_manga_source_" + pkgName.substringAfterLast('.'), "drawable", ctx.packageName)
-			return requireNotNull(imageLoader.fetch(if (iconId != 0) iconId else R.drawable.ic_manga_source, options))
-		}
+        if (pkgName.startsWith("moe.miku.app.source.")) {
+            val ctx = options.context
+            val iconId = org.koitharu.kotatsu.mihon.builtin.BuiltinSourceIcons.resource(pkgName.substringAfterLast('.'))
+            val drawable = requireNotNull(androidx.appcompat.content.res.AppCompatResources.getDrawable(ctx,iconId))
+            return ImageFetchResult(drawable.asImage(),false,DataSource.DISK)
+        }
 		val icon = runCatchingCancellable {
 			runInterruptible {
 				options.context.packageManager.getApplicationIcon(pkgName)

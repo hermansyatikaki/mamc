@@ -262,7 +262,7 @@ public class Shinigami extends KomikcastClient {
                                 CHAPTER_ID_CACHE.put(slug + ":" + key, chapterId);
                                 CHAPTER_ID_CACHE.put(slug + ":" + idx, chapterId);
                             }
-                            MangaChapter chapter = new MangaChapter(slug, idx, getString(item, "chapter_title"), KomikcastClient.prettyDate(getString(item, "release_date")));
+                            MangaChapter chapter = new MangaChapter(slug, idx, getString(item, "chapter_title"), getString(item, "release_date"));
                             chapter.chapterId = chapterId;
                             out.add(chapter);
                         }

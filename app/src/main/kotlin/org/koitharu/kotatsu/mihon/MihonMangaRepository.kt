@@ -8,6 +8,8 @@ import androidx.core.net.toUri
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.source.model.FilterList
+import org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource
+import org.koitharu.kotatsu.parsers.model.MangaTag
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -71,6 +73,7 @@ class MihonMangaRepository(
 	}
 
 	val mihonSource = source.catalogueSource
+	private val builtin get() = mihonSource as? BuiltinMangaSource
 
 	// Keyed by (order, query/tags) so a search fired while a plain browse listing is still paging
 	// doesn't corrupt the browse listing's page counter, and vice versa — each distinct listing gets
@@ -105,7 +108,7 @@ class MihonMangaRepository(
 		// Only the two in-app listings can be the browse default; anything else stored by an older
 		// build (e.g. RELEVANCE, which needs a query) falls back to the app-wide default. Sources that
 		// have no stored sort yet (freshly installed) also land on that default.
-		get() = (sourceSettings.defaultSortOrder ?: appSettings.defaultBrowseSortOrder)
+		get() = (sourceSettings.defaultSortOrder ?: if (builtin != null) SortOrder.UPDATED else appSettings.defaultBrowseSortOrder)
 			.takeIf { (it == SortOrder.POPULARITY || it == SortOrder.UPDATED) && it in sortOrders }
 			?: SortOrder.POPULARITY
 		set(value) {
@@ -143,7 +146,30 @@ class MihonMangaRepository(
 		} ?: false
 
 		val mangasPage = try {
-			when {
+            val builtInSource = builtin
+            if (builtInSource != null) {
+                val tags = filter?.tags.orEmpty()
+                val filters = if (tags.any { it.key.startsWith("bcb@") || it.key.startsWith("bsel@") || it.key.startsWith("btxt@") }) {
+                    (filter ?: MangaListFilter.EMPTY).toMihonFilterList()
+                } else builtInSource.listingFilters().also { if (filter != null) MihonFilterMapper.decode(it,filter) }
+                val defaultIndex = if (order == SortOrder.POPULARITY) builtInSource.popularIndex else builtInSource.latestIndex
+                val genreTags = filter?.tags.orEmpty().filterNot { it.key.contains('@') }
+                val genres = if (genreTags.isEmpty()) emptyList() else builtInSource.genres().let { available ->
+                    val values = genreTags.mapNotNull { tag -> available.firstOrNull { it.value == tag.key || it.title.equals(tag.title,true) || it.title.equals(tag.key,true) }?.value }
+                    if (builtInSource.legacyId == "manhwalist" && query.isBlank() && genreTags.size == 1 && values.isNotEmpty() &&
+                        tags.none { it.key.startsWith("bcb@") || it.key.startsWith("bsel@") || it.key.startsWith("btxt@") }) {
+                        values + ("genre_route:" + genreTags.first().title)
+                    } else values
+                }
+                var consumedPage = page
+                var result = builtInSource.browse(consumedPage,query,filters,defaultIndex,genres)
+                while (result.mangas.isEmpty() && result.hasNextPage && consumedPage < page + 3) {
+                    consumedPage++
+                    result = builtInSource.browse(consumedPage,query,filters,defaultIndex,genres)
+                }
+                synchronized(state) { state.currentPage = consumedPage }
+                result
+            } else when {
 				// Mihon's three listings: a search/filter request, or one of the two dedicated
 				// endpoints. A chosen server-side sort is encoded as a filter tag, so it lands in the
 				// first branch and the endpoints only serve an otherwise-untouched browse.
@@ -439,7 +465,7 @@ class MihonMangaRepository(
 		val httpSource = mihonSource as? HttpSource ?: return@withContext null
 		val request = Request.Builder()
 			.url(url)
-			.headers(if (httpSource is org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource) httpSource.getImageHeaders(url) else httpSource.headers)
+			.headers(if (httpSource is org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource) httpSource.coverHeaders(url) else httpSource.headers)
 			.build()
 		httpSource.client.newCall(request).awaitSuccess()
 	}
@@ -547,25 +573,33 @@ class MihonMangaRepository(
 	// Filters are rendered dynamically from the source's own FilterList (see MihonFilterHost /
 	// MihonFilterSheetFragment), so the structured Yomira options stay empty — nothing is flattened
 	// into the genres list anymore.
-	override suspend fun getFilterOptions(): MangaListFilterOptions = MangaListFilterOptions()
+	override suspend fun getFilterOptions(): MangaListFilterOptions =
+        MangaListFilterOptions(availableTags = builtin?.genres()?.mapTo(linkedSetOf()) {
+            MangaTag(title=it.title,key=it.value,source=source)
+        }.orEmpty())
+
+    override val unifiedSourceListings: Boolean get() = builtin != null
+    override suspend fun loadListingFilters(): FilterList = builtin?.listingFilters() ?: loadDefaultFilterList()
+    override fun defaultSourceListingIndex(order: SortOrder): Int =
+        builtin?.let { if (order == SortOrder.POPULARITY) it.popularIndex else it.latestIndex } ?: -1
 
 	override val supportsDynamicFilters: Boolean
 		get() = true
 
 	override val inAppListingsExclusive: Boolean
-		get() = true
+		get() = builtin == null
 
 	override suspend fun loadDefaultFilterList(): FilterList = withContext(Dispatchers.IO) {
 		try {
-			mihonSource.getFilterList()
+			builtin?.loadFilters() ?: mihonSource.getFilterList()
 		} catch (e: Exception) {
 			FilterList()
 		}
 	}
 
-	private fun MangaListFilter.toMihonFilterList(): FilterList {
+	private suspend fun MangaListFilter.toMihonFilterList(): FilterList {
 		val mihonFilters = try {
-			mihonSource.getFilterList()
+			builtin?.loadFilters() ?: mihonSource.getFilterList()
 		} catch (e: Exception) {
 			return FilterList()
 		}

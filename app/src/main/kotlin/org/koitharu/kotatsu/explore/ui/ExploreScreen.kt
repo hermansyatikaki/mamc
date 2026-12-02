@@ -1396,8 +1396,17 @@ private fun SourceIcon(
 			.build()
 	}
 	val isExternal = source.mangaSource.isExternalSource()
+    val builtin = source.mangaSource as? org.koitharu.kotatsu.mihon.model.MihonMangaSource
+    val builtInSource = builtin?.catalogueSource as? org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource
 	Box(modifier) {
-		AsyncImage(
+        if (builtInSource != null) {
+            androidx.compose.foundation.Image(
+                painter = painterResource(org.koitharu.kotatsu.mihon.builtin.BuiltinSourceIcons.resource(builtInSource.legacyId)),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().clip(shape),
+            )
+        } else AsyncImage(
 			model = request,
 			imageLoader = imageLoader,
 			contentDescription = null,

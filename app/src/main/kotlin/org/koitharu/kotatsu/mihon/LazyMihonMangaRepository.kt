@@ -51,8 +51,11 @@ class LazyMihonMangaRepository(
 	override val supportsDynamicFilters: Boolean
 		get() = true
 
-	override val inAppListingsExclusive: Boolean
-		get() = true
+	override val unifiedSourceListings: Boolean get() = delegate?.unifiedSourceListings == true
+    override suspend fun loadListingFilters() = resolve().loadListingFilters()
+    override fun defaultSourceListingIndex(order: SortOrder): Int = delegate?.defaultSourceListingIndex(order) ?: -1
+    override val inAppListingsExclusive: Boolean
+        get() = delegate?.inAppListingsExclusive ?: true
 
 	override suspend fun loadDefaultFilterList() = resolve().loadDefaultFilterList()
 

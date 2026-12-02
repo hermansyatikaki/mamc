@@ -22,6 +22,12 @@ interface MihonFilterHost {
 	 * Mihon's own behaviour. Sources whose listing call accepts filters (LNReader plugins) leave it
 	 * false and keep the filters applied.
 	 */
+	val unifiedSourceListings: Boolean get() = false
+
+	suspend fun loadListingFilters(): FilterList = loadDefaultFilterList()
+
+	fun defaultSourceListingIndex(order: org.koitharu.kotatsu.parsers.model.SortOrder): Int = -1
+
 	val inAppListingsExclusive: Boolean
 		get() = false
 }

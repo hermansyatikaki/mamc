@@ -651,7 +651,7 @@ public class KomikcastClient {
                             String key = MangaChapter.formatIndex(idx);
                             if (!seen.add(key)) continue;
                             String rawDate = firstNonEmpty(getString(item, "createdAt"), getString(item, "updatedAt"), getString(d, "createdAt"), getString(d, "updatedAt"));
-                            out.add(new MangaChapter(slug, idx, getString(d, "title"), prettyDate(rawDate)));
+                            out.add(new MangaChapter(slug, idx, getString(d, "title"), rawDate));
                         }
                         ArrayList<MangaChapter> domOut = new ArrayList<>();
                         LinkedHashSet<String> domSeen = new LinkedHashSet<>();

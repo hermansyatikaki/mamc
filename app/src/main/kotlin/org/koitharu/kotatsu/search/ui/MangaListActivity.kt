@@ -333,10 +333,10 @@ class MangaListActivity :
 					chipSort.text = sortTag.title.substringAfter(": ")
 					chipSort.setIconResource(R.drawable.ic_sort)
 				} else if (snapshot.sortOrder == SortOrder.UPDATED) {
-					chipSort.setText(R.string.latest)
+					chipSort.text = filter.builtinListingTitle(snapshot.sortOrder) ?: getString(R.string.latest)
 					chipSort.setIconResource(R.drawable.ic_sort_latest)
 				} else {
-					chipSort.setText(R.string.popular)
+					chipSort.text = filter.builtinListingTitle(snapshot.sortOrder) ?: getString(R.string.popular)
 					chipSort.setIconResource(R.drawable.ic_sort_popular)
 				}
 				chipSort.isVisible = true

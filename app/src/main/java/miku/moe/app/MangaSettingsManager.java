@@ -1,4 +1,5 @@
 package miku.moe.app;
+import android.content.Context;
 public final class MangaSettingsManager {
     public static final String MANGA_SOURCE_KOMIKCAST = "komikcast";
     public static final String MANGA_SOURCE_SHINIGAMI = "shinigami";
@@ -91,11 +92,100 @@ public static String getDefaultDomain(String source) {
         return "https://13.voratoon.com";
     }
 public static boolean isHiddenSource(String source) { return MANGA_SOURCE_KUROMANGA.equals(source); }
-    private static volatile String actionId = "", dpl = "";
-    public static String getSourceDomain(String id) { return getDefaultDomain(id); }
+
+    private static final String PREFS = "miku_manga_settings";
+    private static final String KEY_MANGA_SOURCE_DOMAIN_PREFIX = "manga_source_domain_";
+    private static final String KEY_MANGA_SOURCE_DOMAIN_SET_PREFIX = "manga_domain_explicit_";
+    private static volatile Context appContext;
+    public static void initialize(Context context) { appContext = context.getApplicationContext(); }
     public static boolean shouldLoadLatestChapterLabel() { return true; }
     public static boolean shouldLoadTypeLabel() { return true; }
-    public static String getVoratoonActionId() { return actionId; }
-    public static String getVoratoonActionDpl() { return dpl; }
-    public static void setVoratoonAction(String id, String value) { actionId = id == null ? "" : id; dpl = value == null ? "" : value; }
+
+    public static String getSourceDomain(Context context, String source) {
+        Context c = context != null ? context : appContext;
+        String def = getDefaultDomain(source);
+        if (c == null) return def;
+        String value = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MANGA_SOURCE_DOMAIN_PREFIX + source, def);
+        if (MANGA_SOURCE_DOUJINDESU.equals(source)) return def;
+        if (value == null || value.trim().isEmpty()) return def;
+        value = value.trim();
+        if (!value.startsWith("http://") && !value.startsWith("https://")) value = "https://" + value;
+        while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
+        if (MANGA_SOURCE_COMICASO.equals(source)) {
+            okhttp3.HttpUrl configured = okhttp3.HttpUrl.parse(value);
+            if (configured != null && ComicasoDomains.isKnownHost(configured.host())) return def;
+        }
+        if (MANGA_SOURCE_MGKOMIK.equals(source)) {
+            okhttp3.HttpUrl configured = okhttp3.HttpUrl.parse(value);
+            if (configured != null) {
+                String host = configured.host().toLowerCase(java.util.Locale.ROOT);
+                if (host.equals("mgkomik.cc") || host.endsWith(".mgkomik.cc") || host.equals("mgkomik.my.id") || host.endsWith(".mgkomik.my.id")) return def;
+            }
+        }
+        if (MANGA_SOURCE_SOULSCANS.equals(source)) {
+            okhttp3.HttpUrl configured = okhttp3.HttpUrl.parse(value);
+            if (configured != null) {
+                String host = configured.host();
+                if (host.equals("soulscans.asia") || host.endsWith(".soulscans.asia")) return def;
+            }
+        }
+        if (MANGA_SOURCE_IKIRU.equals(source) && value.matches("(?i)https?://(?:0[5-9]|10|11)\\.ikiru\\.wtf")) return def;
+        String explicit = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_MANGA_SOURCE_DOMAIN_SET_PREFIX + source, null);
+        if (isExpiredDefaultDomain(source, value) && !value.equals(explicit)) return def;
+        return value;
+    }
+
+    public static String getSourceDomain(String source) { return getSourceDomain(null, source); }
+
+    private static boolean isExpiredDefaultDomain(String source, String value) {
+        if (MANGA_SOURCE_IKIRU.equals(source) && ("https://09.ikiru.wtf".equals(value) || "http://09.ikiru.wtf".equals(value))) return true;
+        if (MANGA_SOURCE_LUVYAA.equals(source) && ("https://v5.luvyaa.co".equals(value) || "http://v5.luvyaa.co".equals(value))) return true;
+        if (MANGA_SOURCE_IKIRU.equals(source) && ("https://05.ikiru.wtf".equals(value) || "http://05.ikiru.wtf".equals(value) || "https://06.ikiru.wtf".equals(value) || "http://06.ikiru.wtf".equals(value) || "https://07.ikiru.wtf".equals(value) || "http://07.ikiru.wtf".equals(value) || "https://08.ikiru.wtf".equals(value) || "http://08.ikiru.wtf".equals(value))) return true;
+        if (MANGA_SOURCE_KOMIKCAST.equals(source) && (value.matches("(?i)https?://v?[0-9]+\\.voratoon\\.com") && !value.toLowerCase(java.util.Locale.ROOT).endsWith("://13.voratoon.com"))) return true;
+        if (MANGA_SOURCE_KOMIKCAST.equals(source) && (value.contains("komikcast.fit") || value.contains("komikcast.cc") || value.contains("komikcast.com") || "https://v1.voratoon.com".equals(value) || "http://v1.voratoon.com".equals(value) || "https://v2.voratoon.com".equals(value) || "http://v2.voratoon.com".equals(value))) return true;
+        if (MANGA_SOURCE_WESTMANGA.equals(source) && ("https://westmanga.co".equals(value) || "http://westmanga.co".equals(value))) return true;
+        if (MANGA_SOURCE_KOMIKU.equals(source) && ("https://komiku.org".equals(value) || "http://komiku.org".equals(value))) return true;
+        if (MANGA_SOURCE_NATSU.equals(source) && ("https://natsu.tv".equals(value) || "http://natsu.tv".equals(value))) return true;
+        if (MANGA_SOURCE_KOMIKINDO.equals(source) && ("https://komikindo.ch".equals(value) || "http://komikindo.ch".equals(value))) return true;
+        if (MANGA_SOURCE_SHINIGAMI.equals(source) && (value.matches("(?i)https?://(?:[0-9]+|[a-z])\\.shinigami\\.asia") || value.equalsIgnoreCase("https://shinigami.asia") || value.equalsIgnoreCase("http://shinigami.asia"))) return true;
+        if (MANGA_SOURCE_SHINIGAMI.equals(source) && ("https://c.shinigami.asia".equals(value) || "http://c.shinigami.asia".equals(value) || "https://g.shinigami.asia".equals(value) || "http://g.shinigami.asia".equals(value))) return true;
+        if (MANGA_SOURCE_COSMICSCANS.equals(source) && ("https://lc1.cosmicscans.to".equals(value)
+    || "http://lc1.cosmicscans.to".equals(value)
+    || "https://lc2.cosmicscans.to".equals(value)
+    || "http://lc2.cosmicscans.to".equals(value)
+    || "http://01.cosmicscans.to".equals(value)
+    || "https://01.cosmicscans.to".equals(value)
+    || "https://02.cosmicscans.to".equals(value)
+    || "https://03.cosmicscans.to".equals(value)
+    || "http://03.cosmicscans.to".equals(value)
+    || "https://03.cosmicscans.to/".equals(value))) return true;
+        if (MANGA_SOURCE_KIRYUU_OFFICIAL.equals(source) && ("https://v5.kiryuu.to".equals(value) || "http://v5.kiryuu.to".equals(value) || "https://v6.kiryuu.to".equals(value) || "http://v6.kiryuu.to".equals(value))) return true;
+        if (MANGA_SOURCE_AINZSCANSS.equals(source) && ("https://v1.ainzscans01.com".equals(value) || "http://v1.ainzscans01.com".equals(value) || "https://v2.ainzscans01.com".equals(value) || "http://v2.ainzscans01.com".equals(value))) return true;
+        if (MANGA_SOURCE_KUMOPOI.equals(source) && ("https://kumopoi.org".equals(value) || "http://kumopoi.org".equals(value))) return true;
+        return false;
+    }
+
+    private static final String KEY_VORATOON_ACTION_ID = "voratoon_action_id";
+    private static final String KEY_VORATOON_ACTION_DPL = "voratoon_action_dpl";
+
+    public static String getVoratoonActionId() {
+        if (appContext == null) return "";
+        String value = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_VORATOON_ACTION_ID, "");
+        return value == null ? "" : value.trim();
+    }
+
+    public static String getVoratoonActionDpl() {
+        if (appContext == null) return "";
+        String value = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_VORATOON_ACTION_DPL, "");
+        return value == null ? "" : value.trim();
+    }
+
+    public static void setVoratoonAction(String actionId, String dpl) {
+        if (appContext == null) return;
+        String id = actionId == null ? "" : actionId.trim();
+        android.content.SharedPreferences.Editor editor = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        if (id.isEmpty()) editor.remove(KEY_VORATOON_ACTION_ID).remove(KEY_VORATOON_ACTION_DPL);
+        else editor.putString(KEY_VORATOON_ACTION_ID, id).putString(KEY_VORATOON_ACTION_DPL, dpl == null ? "" : dpl.trim());
+        editor.apply();
+    }
 }

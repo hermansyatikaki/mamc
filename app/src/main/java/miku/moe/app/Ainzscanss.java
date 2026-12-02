@@ -253,7 +253,7 @@ public class Ainzscanss extends KomikcastClient {
             if (number < 0f || chapterSlug.isEmpty()) continue;
             String key = MangaChapter.formatIndex(number);
             if (!seen.add(key)) continue;
-            MangaChapter chapter = new MangaChapter(chapterSlug, number, "", prettyDate(getString(unit, "created_at")));
+            MangaChapter chapter = new MangaChapter(chapterSlug, number, "", getString(unit, "created_at"));
             chapter.chapterId = getString(unit, "id");
             out.add(chapter);
         }

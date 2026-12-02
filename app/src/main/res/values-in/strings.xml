@@ -705,4 +705,5 @@
     <string name="private_app_directory_warning">Direktori ini beserta semua datanya akan dihapus jika Anda menghapus aplikasi</string>
     <string name="available_pattern">%1$s tersedia</string>
     <string name="pinned_sources_only">Hanya sumber yang disematkan</string>
+    <string name="onboarding_welcome_description">Selamat datang di Miku Moe. Atur preferensi membaca untuk memulai.</string>
 </resources>

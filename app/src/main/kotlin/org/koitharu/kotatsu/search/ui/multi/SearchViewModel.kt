@@ -61,7 +61,7 @@ class SearchViewModel @Inject constructor(
 	val query = savedStateHandle.get<String>(AppRouter.KEY_QUERY).orEmpty()
 	val kind = savedStateHandle.get<SearchKind>(AppRouter.KEY_KIND) ?: SearchKind.SIMPLE
 	/** Manga vs novel sources. Picked from the chip row on this screen and remembered for next time. */
-	val novelScope = MutableStateFlow(settings.isGlobalSearchNovelScope)
+	val novelScope = MutableStateFlow(false)
 	private val isNovelScope: Boolean
 		get() = novelScope.value
 

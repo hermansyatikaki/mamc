@@ -57,13 +57,38 @@ class MihonImageFetcher(
 		val httpSource = httpSource() ?: return fetchWithNextFetcher()
 		val request = Request.Builder()
 			.url(data.toString())
-			.headers(httpSource.headers)
+			.headers(if (httpSource is org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource) httpSource.coverHeaders(data.toString()) else httpSource.headers)
 			// Like Mihon: the image is kept in Coil's disk cache, so don't store it in OkHttp's too.
 			.cacheControl(CACHE_CONTROL_NO_STORE)
 			.build()
-		val response = withContext(Dispatchers.IO) {
-			httpSource.client.newCall(request).awaitSuccess()
-		}
+        val response = withContext(Dispatchers.IO) {
+            val builtin = httpSource as? org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource
+            suspend fun load(req: Request): Response {
+                val result = httpSource.client.newCall(req).awaitSuccess()
+                val type = result.body.contentType()
+                if (builtin != null && type != null && (type.type.equals("text",true) || type.subtype.equals("json",true))) {
+                    result.close()
+                    throw java.io.IOException("Cover response is not an image")
+                }
+                return result
+            }
+            try {
+                load(request)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e !is java.io.IOException && e !is eu.kanade.tachiyomi.network.HttpException) throw e
+                if (builtin == null || !builtin.allowDirectCoverRetry(data.toString())) throw e
+                try {
+                    load(request.newBuilder().headers(okhttp3.Headers.Builder().build()).cacheControl(CACHE_CONTROL_NO_STORE).build())
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (retry: Exception) {
+                    e.addSuppressed(retry)
+                    throw e
+                }
+            }
+        }
 		try {
 			writeToDiskCache(response, diskCacheKey)?.let { snapshot ->
 				val mimeType = response.body.contentType()?.toString()
@@ -167,7 +192,11 @@ class MihonImageFetcher(
 				data = data,
 				options = options,
 				imageLoader = imageLoader,
-				diskCacheKeyLazy = lazy { imageLoader.components.key(data, options) },
+				diskCacheKeyLazy = lazy {
+                    val key = imageLoader.components.key(data, options)
+                    val source = options.extras[mangaSourceKey]?.unwrap()
+                    if (source?.name?.startsWith("MIHON_") == true && key != null) "miku-cover-v3:" + key else key
+                },
 				httpSource = httpSource,
 			)
 		}

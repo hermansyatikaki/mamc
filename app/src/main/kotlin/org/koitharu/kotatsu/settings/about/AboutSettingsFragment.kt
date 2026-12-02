@@ -231,7 +231,7 @@ private fun AboutScreen(
 					ActionSettingsItem(
 						title = stringResource(R.string.miku_owner),
 						subtitle = stringResource(R.string.url_user_manual),
-						icon = R.drawable.ic_miku_telegram,
+						icon = R.drawable.ic_account_circle,
 						shape = pos.shape,
 						onClick = { onOpenLink(R.string.url_user_manual, R.string.miku_owner) },
 					)
@@ -243,14 +243,6 @@ private fun AboutScreen(
 						icon = R.drawable.ic_miku_telegram,
 						shape = pos.shape,
 						onClick = { onOpenLink(R.string.url_github, R.string.miku_telegram_channel) },
-					)
-				}
-				item { pos ->
-					ActionSettingsItem(
-						title = stringResource(R.string.miku_upstream_license),
-						icon = R.drawable.ic_info_outline,
-						shape = pos.shape,
-						onClick = { onOpenLink(R.string.miku_upstream_url, R.string.miku_upstream_license) },
 					)
 				}
 			}

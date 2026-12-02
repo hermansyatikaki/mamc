@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.mihon
 
+import android.net.Uri
+import org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import org.koitharu.kotatsu.parsers.model.MangaListFilter
@@ -63,7 +65,23 @@ object MihonFilterMapper {
 		working.forEachIndexed { index, filter ->
 			val path = if (prefix.isEmpty()) index.toString() else "$prefix.$index"
 			val default = defaults.getOrNull(index)
-			when (filter) {
+            when (filter) {
+                is BuiltinMangaSource.ListingFilter -> {
+                    filter.entries.getOrNull(filter.state)?.let { entry ->
+                        out += tag(source, "srt@builtin=" + Uri.encode(entry.first), entry.second)
+                    }
+                }
+                is BuiltinMangaSource.OptionFilter -> {
+                    filter.choices.getOrNull(filter.state-1)?.let { option ->
+                        out += tag(source, "bsel@" + Uri.encode(filter.section.key) + "=" + Uri.encode(option.id), filter.name + ": " + option.label)
+                    }
+                }
+                is BuiltinMangaSource.ChoiceFilter -> if (filter.state) {
+                    out += tag(source, "bcb@" + Uri.encode(filter.section.key) + ":" + Uri.encode(filter.option.id) + "=1", filter.name)
+                }
+                is BuiltinMangaSource.TextFilter -> if (filter.state.isNotBlank()) {
+                    out += tag(source, "btxt@" + Uri.encode(filter.section.key) + "=" + filter.state, filter.name + ": " + filter.state)
+                }
 				is Filter.Header, is Filter.Separator -> Unit
 
 				is Filter.CheckBox -> {
@@ -155,10 +173,23 @@ object MihonFilterMapper {
 		for (tag in filter.tags) {
 			parseKey(tag.key)?.let { byPath[it.path] = it }
 		}
-		if (byPath.isEmpty()) {
-			return
-		}
-		decodeInto(target.toList(), prefix = "", byPath = byPath)
+        if (byPath.isNotEmpty()) decodeInto(target.toList(), prefix = "", byPath = byPath)
+        val rawTags = filter.tags.filterNot { it.key.contains('@') }
+        if (rawTags.isEmpty()) return
+        fun matches(option: org.koitharu.kotatsu.mihon.builtin.MangaFilterOption): Boolean =
+            rawTags.any { it.key == option.id || it.title.equals(option.label,true) || it.key.equals(option.label,true) }
+        target.forEach { control ->
+            when (control) {
+                is BuiltinMangaSource.OptionFilter -> if (control.section.target == org.koitharu.kotatsu.mihon.builtin.MangaFilterTarget.GENRE) {
+                    val index = control.choices.indexOfFirst(::matches)
+                    if (index >= 0 && control.state == 0) control.state = index + 1
+                }
+                is BuiltinMangaSource.MultiFilter -> if (control.section.target == org.koitharu.kotatsu.mihon.builtin.MangaFilterTarget.GENRE) {
+                    control.state.forEach { if (matches(it.option)) it.state = true }
+                }
+                else -> Unit
+            }
+        }
 	}
 
 	private fun decodeInto(
@@ -172,8 +203,29 @@ object MihonFilterMapper {
 				decodeInto(filter.state.filterIsInstance<Filter<*>>(), path, byPath)
 				return@forEachIndexed
 			}
-			val encoded = byPath[path] ?: return@forEachIndexed
-			applyEncoded(filter, encoded)
+            val stablePath = when (filter) {
+                is BuiltinMangaSource.ListingFilter -> "builtin"
+                is BuiltinMangaSource.OptionFilter -> Uri.encode(filter.section.key)
+                is BuiltinMangaSource.ChoiceFilter -> Uri.encode(filter.section.key) + ":" + Uri.encode(filter.option.id)
+                is BuiltinMangaSource.TextFilter -> Uri.encode(filter.section.key)
+                else -> null
+            }
+            val encoded = byPath[stablePath ?: path] ?: return@forEachIndexed
+            when (filter) {
+                is BuiltinMangaSource.ListingFilter -> if (encoded.type == TYPE_SORT) {
+                    filter.state = filter.entries.indexOfFirst { it.first == Uri.decode(encoded.value) }
+                }
+                is BuiltinMangaSource.OptionFilter -> if (encoded.type == "bsel") {
+                    filter.state = filter.choices.indexOfFirst { it.id == Uri.decode(encoded.value) } + 1
+                }
+                is BuiltinMangaSource.ChoiceFilter -> if (encoded.type == "bcb") {
+                    filter.state = encoded.value == "1"
+                }
+                is BuiltinMangaSource.TextFilter -> if (encoded.type == "btxt") {
+                    filter.state = encoded.value
+                }
+                else -> applyEncoded(filter, encoded)
+            }
 		}
 	}
 

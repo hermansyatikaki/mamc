@@ -39,7 +39,10 @@ class CommonHeadersInterceptor @Inject constructor(
 			.removeAll(CommonHeaders.MANGA_SOURCE)
 
 		val requestHeaders = when (repository) {
-            is MihonMangaRepository -> (repository.mihonSource as? HttpSource)?.headers
+            is MihonMangaRepository -> {
+                val src = repository.mihonSource as? HttpSource
+                if (src is org.koitharu.kotatsu.mihon.builtin.BuiltinMangaSource && request.headers[CommonHeaders.MANGA_SOURCE] != null) src.coverHeaders(request.url.toString()) else src?.headers
+            }
             else -> null
         }
 

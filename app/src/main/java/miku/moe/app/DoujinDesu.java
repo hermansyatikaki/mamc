@@ -708,7 +708,7 @@ public class DoujinDesu extends KomikcastClient {
             if (!seen.add(key)) continue;
             String date = firstNonEmpty(getString(item, "created_at"), getString(item, "updated_at"));
             String chapterTitle = doujinChapterSuffix(getString(item, "title"), mangaTitle, number);
-            MangaChapter chapter = new MangaChapter(slug, number, chapterTitle, prettyDate(date));
+            MangaChapter chapter = new MangaChapter(slug, number, chapterTitle, date);
             chapter.chapterId = getString(item, "id");
             out.add(chapter);
             if (!chapter.chapterId.isEmpty()) {
