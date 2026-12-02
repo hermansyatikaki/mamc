@@ -1,0 +1,81 @@
+*.iml
+.gradle/
+/local.properties
+
+
+# IntelliJ / Android Studio
+/.idea/
+/.kotlin/
+/.guide/
+/.opencode/
+
+
+# macOS
+.DS_Store
+
+# Windows OS metadata
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS additional metadata
+.AppleDouble
+.LSOverride
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.Trashes
+
+# Editor temporary files
+*~
+*.swp
+*.swo
+*.tmp
+
+# Crash dumps
+hs_err_pid*
+replay_pid*
+
+# Build outputs
+/build/
+/captures/
+CLAUDE.md
+.externalNativeBuild/
+.cxx/
+
+# Release artifacts (outside build dirs)
+*.apk
+*.aab
+
+# Logs
+*.log
+yomira_log_*.txt
+dropsauce_matches.txt
+
+# Certificates and Signing
+*.jks
+*.keystore
+*.b64
+*.p12
+*.pfx
+*.pem
+keystore.properties
+
+# Local Machine Scripts
+build_release_apk.bat
+
+# Other Tools
+/.vscode/
+.vscode/
+
+# Documentation
+/docs/
+
+# Upstream added
+/research/
+/.agents/
+# Unrelated scratch files that end up in the project root
+/*.json
+/*.html
+/AGENTS.md
